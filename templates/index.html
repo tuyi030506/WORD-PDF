@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF 转 Word</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; margin: 0; padding: 24px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    p { opacity: .8; }
+    form { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    input[type="file"] { padding: 8px; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; background: #4f46e5; color: #fff; cursor: pointer; }
+    button:disabled { background: #8b8bb3; cursor: not-allowed; }
+    .hint { font-size: 12px; opacity: .7; margin-top: 8px; }
+    .status { margin-top: 12px; }
+  </style>
+  <script>
+    async function handleSubmit(event) {
+      event.preventDefault();
+      const fileInput = document.getElementById('pdf');
+      const btn = document.getElementById('btn');
+      const status = document.getElementById('status');
+      const ocr = document.getElementById('ocr').checked;
+      const lang = document.getElementById('lang').value;
+      if (!fileInput.files.length) { alert('请选择 PDF 文件'); return; }
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      fd.append('ocr', String(ocr));
+      fd.append('lang', lang);
+      fd.append('high_fidelity', String(document.getElementById('hf').checked));
+      fd.append('visual_lossless', String(document.getElementById('vl').checked));
+      btn.disabled = true; status.textContent = '正在转换，请稍候…';
+      try {
+        const res = await fetch('/convert', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || ('转换失败，状态码 ' + res.status));
+        }
+        // Trigger download
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const filename = (res.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/i);
+        a.href = url; a.download = filename ? filename[1] : 'converted.docx';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        status.textContent = '转换完成！';
+      } catch (e) {
+        status.textContent = e.message || '转换失败';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+  </head>
+<body>
+  <div class="container">
+    <h1>PDF 转 Word（DOCX）</h1>
+    <p>文件在服务器内存中临时处理，转换完成后立即清理。最大兼容常见文本向 DOCX 的转换。</p>
+    <form onsubmit="handleSubmit(event)">
+      <input id="pdf" type="file" accept="application/pdf,.pdf" />
+      <button id="btn" type="submit">开始转换</button>
+    </form>
+    <div id="status" class="status"></div>
+    <div style="margin-top:8px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+      <label><input id="ocr" type="checkbox" /> 使用 OCR（适合扫描件）</label>
+      <label>语言：
+        <select id="lang">
+          <option value="eng">英文</option>
+          <option value="chi_sim">简体中文</option>
+          <option value="chi_tra">繁体中文</option>
+          <option value="jpn">日文</option>
+          <option value="kor">韩文</option>
+        </select>
+      </label>
+      <label><input id="hf" type="checkbox" /> 高保真（需要安装 MuPDF mutool）</label>
+      <label><input id="vl" type="checkbox" /> 视觉无损（每页以图片形式插入，布局几乎不变）</label>
+    </div>
+    <div class="hint">提示：开启 OCR 时会对页面做图片识别，并在 DOCX 中插入识别文本。首次启动会稍慢。</div>
+  </div>
+</body>
+</html>
+
+
