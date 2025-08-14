@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-chi-tra \
     tesseract-ocr-jpn \
     tesseract-ocr-kor \
+    mupdf-tools \
     libglib2.0-0 \
     libgl1 \
     build-essential \
@@ -24,7 +25,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 EXPOSE 8000
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Honor platform-provided PORT if present
+ENV PORT=8000
+CMD ["/bin/sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"]
 
 
 
